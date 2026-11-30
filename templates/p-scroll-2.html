@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Endless Colors</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--dur:650ms;--ease:cubic-bezier(.77,0,.18,1)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;overflow:hidden;background:#111;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden}
+.page{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;text-align:center;will-change:transform;transition:transform var(--dur) var(--ease)}
+.circle{--d:min(62vmin,460px);width:var(--d);height:var(--d);flex:none;border-radius:50%;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;white-space:nowrap;line-height:1;letter-spacing:-.04em;font-size:calc(var(--d)*var(--f,.55));cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.35);transition:width .5s var(--ease),height .5s var(--ease),border-radius .5s var(--ease),font-size .5s var(--ease),opacity .35s,transform .35s,box-shadow .5s}
+.page.full .circle{width:100%;height:100%;border-radius:0;font-size:calc(100vmin*var(--f,.55)*1.3);box-shadow:none}
+#stage.nocircle .page:not(.full) .circle{opacity:0;transform:scale(.6);pointer-events:none}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 62px);text-align:center;font-size:.9rem;font-weight:500;pointer-events:none;transition:opacity .5s;z-index:5;padding:0 16px;mix-blend-mode:difference;color:#fff}
+#hint.hide{opacity:0}
+#settings{position:fixed;left:50%;bottom:0;transform:translateX(-50%);min-width:150px;width:auto;z-index:10;background:rgba(20,20,20,.65);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom,0px);touch-action:manipulation}
+#settings.open{width:min(100%,520px)}
+#sToggle{display:block;width:100%;height:42px;padding:0 18px;background:none;border:0;color:inherit;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap}
+#sBody{display:none;flex-wrap:wrap;justify-content:center;gap:8px;padding:2px 12px 14px}
+#settings.open #sBody{display:flex}
+.sBtn{flex:1 1 140px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:inherit;font-size:.9rem;font-weight:600;cursor:pointer}
+.sBtn.on{background:rgba(255,255,255,.92);color:#111}
+.sBtn:disabled{opacity:.35;cursor:default}
+#settings{transition:transform .3s var(--ease)}
+#settings.hidden{transform:translate(-50%,115%);pointer-events:none}
+#sZone{position:fixed;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,360px);height:calc(56px + env(safe-area-inset-bottom,0px));z-index:9;display:none;touch-action:manipulation}
+#sZone::after{content:"";position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom,0px));width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(255,255,255,.5);box-shadow:0 0 0 1px rgba(0,0,0,.18)}
+body.sHidden #sZone{display:block}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">Scroll or swipe in any direction · tap the circle</div>
+<div id="settings">
+  <button id="sToggle" type="button" aria-expanded="false">⚙ Settings</button>
+  <div id="sBody">
+    <button id="sTts" class="sBtn" type="button"></button>
+    <button id="sMode" class="sBtn" type="button"></button>
+    <button id="sCase" class="sBtn" type="button"></button>
+  </div>
+</div>
+<div id="sZone"></div>
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var hint=document.getElementById('hint');
+  var count=1,hue=Math.random()*360,busy=false,current=null;
+  var DUR=650;
+
+  // ===================== EDIT ME =====================
+  // One entry per page, in order.
+  //   text  : letter/word shown in the circle (and spoken when tapped)
+  //   image : background image (URL, relative path, or data: URI)
+  //   say   : (optional) what to speak if different from the text
+  // In Items mode the list cycles forever (back to the first entry after the last).
+  // Numbers mode ignores this list and counts 1, 2, 3... with random colors.
+  var ITEMS=[
+    {text:'A',      image:'images/apple.jpg'},
+    {text:'B',      image:'images/ball.jpg'},
+    {text:'Cat',    image:'images/cat.jpg'},
+    {text:'Dog',    image:'images/dog.jpg'},
+    {text:'Elephant', image:'images/elephant.jpg', say:'Elephant'}
+  ];
+  var SPEECH_LANG='en-US';
+  var settings={tts:true,mode:ITEMS.length?'items':'numbers',upper:true};
+  // ===================================================
+
+  ITEMS.forEach(function(it){if(it.image){var im=new Image();im.src=it.image;}});
+
+  function speak(t){
+    if(!settings.tts||!('speechSynthesis' in window))return;
+    try{
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(t);
+      u.lang=SPEECH_LANG;
+      speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  function hsl2hex(h,s,l){
+    s/=100;l/=100;
+    var k=function(n){return (n+h/30)%12},a=s*Math.min(l,1-l);
+    var f=function(n){return l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))};
+    var x=function(v){return Math.round(v*255).toString(16).padStart(2,'0')};
+    return '#'+x(f(0))+x(f(8))+x(f(4));
+  }
+  function lum(hex){
+    var c=[1,3,5].map(function(i){var v=parseInt(hex.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});
+    return .2126*c[0]+.7152*c[1]+.0722*c[2];
+  }
+  var pages=[],idx=0;
+  function newData(){
+    hue=(hue+60+Math.random()*240)%360;
+    var s=60+Math.random()*30,l=35+Math.random()*30;
+    return {c1:hsl2hex(hue,s,l),c2:hsl2hex((hue+30)%360,s,Math.min(l+10,72))};
+  }
+  function applyPage(el,d,n){
+    var item=(settings.mode==='items'&&ITEMS.length)?ITEMS[(n-1)%ITEMS.length]:null;
+    var text=item?String(item.text):String(n);
+    if(item)text=settings.upper?text.toUpperCase():text.toLowerCase();
+    var grad='linear-gradient(135deg,'+d.c1+','+d.c2+')';
+    el.style.background=(item&&item.image)?'url("'+String(item.image).replace(/"/g,'%22')+'") center/cover no-repeat, '+grad:grad;
+    var f;
+    if(item){var L=Array.from(text).length;f=L<=1?.55:L===2?.45:L===3?.32:Math.max(.08,1/L);}
+    else f=n<10?.55:n<100?.45:n<1000?.32:.25;
+    var c=el.querySelector('.circle');
+    c.style.setProperty('--f',f);
+    c.textContent=text;
+    c.dataset.say=(item&&item.say)?item.say:text;
+  }
+  function makePage(d,n){
+    var el=document.createElement('div');
+    el.className='page';
+    var c=document.createElement('div');
+    c.className='circle';
+    el.appendChild(c);
+    applyPage(el,d,n);
+    return el;
+  }
+  function go(dx,dy,fwd){
+    // dx/dy: direction the NEW page arrives from (1 = right/bottom, -1 = left/top)
+    if(!fwd&&idx===0)return;
+    if(busy)return;
+    busy=true;
+    hint.classList.add('hide');
+    if(fwd){idx++;if(idx>=pages.length)pages.push(newData());}else idx--;
+    var next=makePage(pages[idx],idx+1),old=current;
+    next.style.transition='none';
+    next.style.transform='translate('+(dx*100)+'%,'+(dy*100)+'%)';
+    stage.appendChild(next);
+    void next.offsetWidth;
+    next.style.transition='';
+    next.style.transform='translate(0,0)';
+    if(old)old.style.transform='translate('+(-dx*100)+'%,'+(-dy*100)+'%)';
+    current=next;
+    setTimeout(function(){
+      if(old&&old.parentNode)old.parentNode.removeChild(old);
+      busy=false;
+    },DUR+30);
+  }
+
+  pages.push(newData());
+  current=makePage(pages[0],1);
+  stage.appendChild(current);
+
+  // Wheel / trackpad
+  var lastWheel=0;
+  window.addEventListener('wheel',function(e){
+    e.preventDefault();
+    var now=Date.now();
+    var ax=Math.abs(e.deltaX),ay=Math.abs(e.deltaY);
+    if(Math.max(ax,ay)<6)return;
+    if(busy||now-lastWheel<80){lastWheel=now;return;}
+    lastWheel=now;
+    if(ay>=ax)go(0,e.deltaY>0?1:-1,e.deltaY>0);
+    else go(e.deltaX>0?1:-1,0,e.deltaX>0);
+  },{passive:false});
+
+  // Touch / pointer swipe
+  var sx=0,sy=0,tracking=false;
+  function start(x,y){sx=x;sy=y;tracking=true}
+  function tap(target){
+    if(busy)return;
+    hint.classList.add('hide');
+    var c=target&&target.closest?target.closest('.circle'):null;
+    var onCircle=!!(c&&c.parentNode===current);
+    if(current.classList.contains('full')){
+      if(onCircle)speak(c.dataset.say);
+      current.classList.remove('full');
+      return;
+    }
+    if(onCircle&&!stage.classList.contains('nocircle')){
+      speak(c.dataset.say);
+      current.classList.add('full');
+    }
+    else stage.classList.toggle('nocircle');
+  }
+  function end(x,y,target){
+    if(!tracking)return;tracking=false;
+    var dx=x-sx,dy=y-sy,ax=Math.abs(dx),ay=Math.abs(dy);
+    if(Math.max(ax,ay)<40){tap(target);return;}
+    if(ay>=ax)go(0,dy<0?1:-1,dy<0);
+    else go(dx<0?1:-1,0,dx<0);
+  }
+  function inSettings(t){return !!(t&&t.closest&&t.closest('#settings,#sZone'));}
+  window.addEventListener('pointerdown',function(e){
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    if(inSettings(e.target)){tracking=false;return;}
+    start(e.clientX,e.clientY);
+  });
+  window.addEventListener('pointerup',function(e){
+    if(inSettings(e.target)){tracking=false;return;}
+    end(e.clientX,e.clientY,e.target);
+  });
+  window.addEventListener('pointercancel',function(){tracking=false});
+
+  // Keyboard
+  window.addEventListener('keydown',function(e){
+    if(inSettings(e.target))return;
+    switch(e.key){
+      case 'ArrowDown':case 'PageDown':case ' ':e.preventDefault();go(0,1,true);break;
+      case 'ArrowUp':case 'PageUp':e.preventDefault();go(0,-1,false);break;
+      case 'ArrowRight':e.preventDefault();go(1,0,true);break;
+      case 'ArrowLeft':e.preventDefault();go(-1,0,false);break;
+    }
+  });
+
+  // Settings panel
+  var panel=document.getElementById('settings');
+  var bHead=document.getElementById('sToggle'),bTts=document.getElementById('sTts'),
+      bMode=document.getElementById('sMode'),bCase=document.getElementById('sCase');
+  function refreshUI(){
+    bTts.textContent='Voice: '+(settings.tts?'On':'Off');
+    bTts.classList.toggle('on',settings.tts);
+    bMode.textContent='Mode: '+(settings.mode==='items'?'Items':'Numbers');
+    bMode.disabled=!ITEMS.length;
+    bCase.textContent='Case: '+(settings.upper?'ABC':'abc');
+    bCase.disabled=settings.mode!=='items';
+  }
+  function rerender(){applyPage(current,pages[idx],idx+1);refreshUI();}
+  var zone=document.getElementById('sZone');
+  function setOpen(o){panel.classList.toggle('open',o);bHead.setAttribute('aria-expanded',o);}
+  function setHidden(h){panel.classList.toggle('hidden',h);document.body.classList.toggle('sHidden',h);}
+
+  // Double-tap detection (tap the settings tab twice to hide; tap the bottom strip twice to show)
+  var lastTap={t:0,x:0,y:0},swallow=false;
+  function isDouble(e){
+    var now=Date.now();
+    var d=now-lastTap.t<320&&Math.abs(e.clientX-lastTap.x)<30&&Math.abs(e.clientY-lastTap.y)<30;
+    lastTap=d?{t:0,x:0,y:0}:{t:now,x:e.clientX,y:e.clientY};
+    return d;
+  }
+  bHead.addEventListener('pointerup',function(e){
+    if(!isDouble(e))return;
+    setOpen(!panel.classList.contains('open')); // undo the first tap's toggle
+    swallow=true;setTimeout(function(){swallow=false;},400);
+    setHidden(true);
+  });
+  zone.addEventListener('pointerup',function(e){
+    if(isDouble(e))setHidden(false);
+  });
+
+  panel.addEventListener('click',function(e){
+    if(swallow){swallow=false;e.preventDefault();return;}
+    var b=e.target.closest('button');
+    if(!b)return;
+    if(b===bHead){
+      setOpen(!panel.classList.contains('open'));
+    }else if(b===bTts){
+      settings.tts=!settings.tts;
+      if(!settings.tts&&'speechSynthesis' in window)speechSynthesis.cancel();
+      refreshUI();
+    }else if(b===bMode){
+      settings.mode=settings.mode==='items'?'numbers':'items';
+      idx=0; // each mode starts from the beginning
+      rerender();
+    }else if(b===bCase){
+      settings.upper=!settings.upper;
+      rerender();
+    }
+    b.blur();
+  });
+  refreshUI();
+})();
+</script>
+</body>
+</html>
