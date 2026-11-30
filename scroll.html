@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Endless Colors</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--dur:650ms;--ease:cubic-bezier(.77,0,.18,1)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%;margin:0;overflow:hidden;background:#111;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden}
+.page{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;text-align:center;will-change:transform;transition:transform var(--dur) var(--ease)}
+.num{font-size:clamp(5rem,28vmin,18rem);font-weight:800;line-height:1;letter-spacing:-.04em}
+.hex{font-size:clamp(1rem,3.2vmin,1.6rem);font-weight:600;letter-spacing:.2em;opacity:.8}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);text-align:center;font-size:.9rem;font-weight:500;pointer-events:none;transition:opacity .5s;z-index:5;padding:0 16px;mix-blend-mode:difference;color:#fff}
+#hint.hide{opacity:0}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hint">Scroll, swipe or use the arrow keys in any direction</div>
+<script>
+(function(){
+  var stage=document.getElementById('stage');
+  var hint=document.getElementById('hint');
+  var count=1,hue=Math.random()*360,busy=false,current=null;
+  var DUR=650;
+
+  function hsl2hex(h,s,l){
+    s/=100;l/=100;
+    var k=function(n){return (n+h/30)%12},a=s*Math.min(l,1-l);
+    var f=function(n){return l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))};
+    var x=function(v){return Math.round(v*255).toString(16).padStart(2,'0')};
+    return '#'+x(f(0))+x(f(8))+x(f(4));
+  }
+  function lum(hex){
+    var c=[1,3,5].map(function(i){var v=parseInt(hex.substr(i,2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)});
+    return .2126*c[0]+.7152*c[1]+.0722*c[2];
+  }
+  var pages=[],idx=0;
+  function newData(){
+    hue=(hue+60+Math.random()*240)%360;
+    var s=60+Math.random()*30,l=35+Math.random()*30;
+    return {c1:hsl2hex(hue,s,l),c2:hsl2hex((hue+30)%360,s,Math.min(l+10,72))};
+  }
+  function makePage(d,n){
+    var c1=d.c1,c2=d.c2;
+    var el=document.createElement('div');
+    el.className='page';
+    el.style.background='linear-gradient(135deg,'+c1+','+c2+')';
+    el.style.color=lum(c1)>.38?'#111':'#fff';
+    el.innerHTML='<div class="num">'+n+'</div><div class="hex">'+c1.toUpperCase()+'</div>';
+    return el;
+  }
+  function go(dx,dy,fwd){
+    // dx/dy: direction the NEW page arrives from (1 = right/bottom, -1 = left/top)
+    if(!fwd&&idx===0)return;
+    if(busy)return;
+    busy=true;
+    hint.classList.add('hide');
+    if(fwd){idx++;if(idx>=pages.length)pages.push(newData());}else idx--;
+    var next=makePage(pages[idx],idx+1),old=current;
+    next.style.transition='none';
+    next.style.transform='translate('+(dx*100)+'%,'+(dy*100)+'%)';
+    stage.appendChild(next);
+    void next.offsetWidth;
+    next.style.transition='';
+    next.style.transform='translate(0,0)';
+    if(old)old.style.transform='translate('+(-dx*100)+'%,'+(-dy*100)+'%)';
+    current=next;
+    setTimeout(function(){
+      if(old&&old.parentNode)old.parentNode.removeChild(old);
+      busy=false;
+    },DUR+30);
+  }
+
+  pages.push(newData());
+  current=makePage(pages[0],1);
+  stage.appendChild(current);
+
+  // Wheel / trackpad
+  var lastWheel=0;
+  window.addEventListener('wheel',function(e){
+    e.preventDefault();
+    var now=Date.now();
+    var ax=Math.abs(e.deltaX),ay=Math.abs(e.deltaY);
+    if(Math.max(ax,ay)<6)return;
+    if(busy||now-lastWheel<80){lastWheel=now;return;}
+    lastWheel=now;
+    if(ay>=ax)go(0,e.deltaY>0?1:-1,e.deltaY>0);
+    else go(e.deltaX>0?1:-1,0,e.deltaX>0);
+  },{passive:false});
+
+  // Touch / pointer swipe
+  var sx=0,sy=0,tracking=false;
+  function start(x,y){sx=x;sy=y;tracking=true}
+  function end(x,y){
+    if(!tracking)return;tracking=false;
+    var dx=x-sx,dy=y-sy,ax=Math.abs(dx),ay=Math.abs(dy);
+    if(Math.max(ax,ay)<40)return;
+    if(ay>=ax)go(0,dy<0?1:-1,dy<0);
+    else go(dx<0?1:-1,0,dx<0);
+  }
+  window.addEventListener('touchstart',function(e){var t=e.touches[0];start(t.clientX,t.clientY)},{passive:true});
+  window.addEventListener('touchend',function(e){var t=e.changedTouches[0];end(t.clientX,t.clientY)},{passive:true});
+  window.addEventListener('touchmove',function(e){e.preventDefault()},{passive:false});
+  window.addEventListener('mousedown',function(e){start(e.clientX,e.clientY)});
+  window.addEventListener('mouseup',function(e){end(e.clientX,e.clientY)});
+
+  // Keyboard
+  window.addEventListener('keydown',function(e){
+    switch(e.key){
+      case 'ArrowDown':case 'PageDown':case ' ':e.preventDefault();go(0,1,true);break;
+      case 'ArrowUp':case 'PageUp':e.preventDefault();go(0,-1,false);break;
+      case 'ArrowRight':e.preventDefault();go(1,0,true);break;
+      case 'ArrowLeft':e.preventDefault();go(-1,0,false);break;
+    }
+  });
+})();
+</script>
+</body>
+</html>
