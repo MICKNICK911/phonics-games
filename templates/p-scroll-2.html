@@ -57,32 +57,32 @@ body.sHidden #sZone{display:block}
   // In Items mode the list cycles forever (back to the first entry after the last).
   // Numbers mode ignores this list and counts 1, 2, 3... with random colors.
   var ITEMS = [
-  { text: 'A', image: 'assets/images/apple.jpg',      say: 'apple'      },
-  { text: 'B', image: 'assets/images/ball.jpg',       say: 'ball'       },
-  { text: 'C', image: 'assets/images/cat.jpg',        say: 'cat'        },
-  { text: 'D', image: 'assets/images/dog.jpg',        say: 'dog'        },
-  { text: 'E', image: 'assets/images/egg.jpg',        say: 'egg'        },
-  { text: 'F', image: 'assets/images/fan.jpg',        say: 'fan'        },
-  { text: 'G', image: 'assets/images/gun.jpg',        say: 'gun'        },
-  { text: 'H', image: 'assets/images/hat.jpg',        say: 'hat'        },
-  { text: 'I', image: 'assets/images/iguana.jpg',     say: 'iguana'     },
-  { text: 'J', image: 'assets/images/jug.jpg',        say: 'jug'        },
-  { text: 'K', image: 'assets/images/kite.jpg',       say: 'kite'       },
-  { text: 'L', image: 'assets/images/lip.jpg',        say: 'lip'        },
-  { text: 'M', image: 'assets/images/mango.jpg',      say: 'mango'      },
-  { text: 'N', image: 'assets/images/net.jpg',        say: 'net'        },
-  { text: 'O', image: 'assets/images/orange.jpg',     say: 'orange'     },
-  { text: 'P', image: 'assets/images/pineapple.jpg',  say: 'pineapple'  },
-  { text: 'Q', image: 'assets/images/queen.jpg',      say: 'queen'      },
-  { text: 'R', image: 'assets/images/rat.jpg',        say: 'rat'        },
-  { text: 'S', image: 'assets/images/sun.jpg',        say: 'sun'        },
-  { text: 'T', image: 'assets/images/tent.jpg',       say: 'tent'       },
-  { text: 'U', image: 'assets/images/Umbrella.jpg',   say: 'Umbrella'   },
-  { text: 'V', image: 'assets/images/van.jpg',        say: 'van'        },
-  { text: 'W', image: 'assets/images/watermelon.jpg', say: 'watermelon' },
-  { text: 'X', image: 'assets/images/box.jpg',        say: 'box'        },
-  { text: 'Y', image: 'assets/images/yam.jpg',        say: 'yam'        },
-  { text: 'Z', image: 'assets/images/zebra.jpg',      say: 'zebra'      }
+  { text: 'A', image: '../assets/images/apple.jpg',      say: 'apple'      },
+  { text: 'B', image: '../assets/images/ball.jpg',       say: 'ball'       },
+  { text: 'C', image: '../assets/images/cat.jpg',        say: 'cat'        },
+  { text: 'D', image: '../assets/images/dog.jpg',        say: 'dog'        },
+  { text: 'E', image: '../assets/images/egg.jpg',        say: 'egg'        },
+  { text: 'F', image: '../assets/images/fan.jpg',        say: 'fan'        },
+  { text: 'G', image: '../assets/images/gun.jpg',        say: 'gun'        },
+  { text: 'H', image: '../assets/images/hat.jpg',        say: 'hat'        },
+  { text: 'I', image: '../assets/images/iguana.jpg',     say: 'iguana'     },
+  { text: 'J', image: '../assets/images/jug.jpg',        say: 'jug'        },
+  { text: 'K', image: '../assets/images/kite.jpg',       say: 'kite'       },
+  { text: 'L', image: '../assets/images/lip.jpg',        say: 'lip'        },
+  { text: 'M', image: '../assets/images/mango.jpg',      say: 'mango'      },
+  { text: 'N', image: '../assets/images/net.jpg',        say: 'net'        },
+  { text: 'O', image: '../assets/images/orange.jpg',     say: 'orange'     },
+  { text: 'P', image: '../assets/images/pineapple.jpg',  say: 'pineapple'  },
+  { text: 'Q', image: '../assets/images/queen.jpg',      say: 'queen'      },
+  { text: 'R', image: '../assets/images/rat.jpg',        say: 'rat'        },
+  { text: 'S', image: '../assets/images/sun.jpg',        say: 'sun'        },
+  { text: 'T', image: '../assets/images/tent.jpg',       say: 'tent'       },
+  { text: 'U', image: '../assets/images/Umbrella.jpg',   say: 'Umbrella'   },
+  { text: 'V', image: '../assets/images/van.jpg',        say: 'van'        },
+  { text: 'W', image: '../assets/images/watermelon.jpg', say: 'watermelon' },
+  { text: 'X', image: '../assets/images/box.jpg',        say: 'box'        },
+  { text: 'Y', image: '../assets/images/yam.jpg',        say: 'yam'        },
+  { text: 'Z', image: '../assets/images/zebra.jpg',      say: 'zebra'      }
 ];
   var SPEECH_LANG='en-US';
   var settings={tts:true,mode:ITEMS.length?'items':'numbers',upper:true};
@@ -187,16 +187,20 @@ body.sHidden #sZone{display:block}
     hint.classList.add('hide');
     var c=target&&target.closest?target.closest('.circle'):null;
     var onCircle=!!(c&&c.parentNode===current);
+    var cur=current.querySelector('.circle');
     if(current.classList.contains('full')){
-      if(onCircle)speak(c.dataset.say);
+      if(onCircle)speak(c.textContent);
       current.classList.remove('full');
       return;
     }
     if(onCircle&&!stage.classList.contains('nocircle')){
-      speak(c.dataset.say);
+      speak(c.textContent);            // circle -> the text value (letter)
       current.classList.add('full');
     }
-    else stage.classList.toggle('nocircle');
+    else{
+      if(cur)speak(cur.dataset.say);   // background -> the say value (word)
+      stage.classList.toggle('nocircle');
+    }
   }
   function end(x,y,target){
     if(!tracking)return;tracking=false;
