@@ -11,7 +11,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:#111;overscroll-behavi
 #stage{position:fixed;inset:0;overflow:hidden}
 .page{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vmin;text-align:center;will-change:transform;transition:transform var(--dur) var(--ease)}
 .page-image{display:none}
-@media (min-width:768px){.page{isolation:isolate;background:linear-gradient(135deg,#111,#222)!important}.page::before,.page::after{content:"";position:absolute;inset:-32px;pointer-events:none}.page::before{z-index:-2;background-image:var(--page-image);background-position:center;background-size:cover;filter:blur(32px);transform:scale(1.08)}.page::after{z-index:-1;background:rgba(0,0,0,.24)}.page-image{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.page .circle{z-index:1}}
+@media (min-width:768px){.page{isolation:isolate}.page::before,.page::after{content:"";position:absolute;inset:-32px;pointer-events:none}.page::before{z-index:-2;background-image:var(--page-image);background-position:center;background-size:cover;filter:blur(32px);transform:scale(1.08)}.page::after{z-index:-1;background:rgba(0,0,0,.24)}.page-image{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.page .circle{z-index:1}}
 .circle{--d:min(62vmin,460px);width:var(--d);height:var(--d);flex:none;border-radius:50%;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;white-space:nowrap;line-height:1;letter-spacing:-.04em;font-size:calc(var(--d)*var(--f,.55));cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.35);transition:width .5s var(--ease),height .5s var(--ease),border-radius .5s var(--ease),font-size .5s var(--ease),opacity .35s,transform .35s,box-shadow .5s}
 .page.full .circle{width:100%;height:100%;border-radius:0;font-size:calc(100vmin*var(--f,.55)*1.3);box-shadow:none}
 #stage.nocircle .page:not(.full) .circle{opacity:0;transform:scale(.6);pointer-events:none}
@@ -287,6 +287,8 @@ body.sHidden #sZone{display:block}
     }else if(b===bMode){
       settings.mode=settings.mode==='items'?'numbers':'items';
       idx=0; // each mode starts from the beginning
+      stage.classList.remove('nocircle');
+      current.classList.remove('full');
       rerender();
     }else if(b===bCase){
       settings.upper=!settings.upper;
