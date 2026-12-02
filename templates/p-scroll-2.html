@@ -88,17 +88,31 @@ body.sHidden #sZone{display:block}
 ];
   var SPEECH_LANG='en-US';
   var settings={tts:true,mode:ITEMS.length?'items':'numbers',upper:true};
+  var letterAudio=null;
   // ===================================================
 
   ITEMS.forEach(function(it){if(it.image){var im=new Image();im.src=it.image;}});
 
   function speak(t){
+    if(letterAudio){letterAudio.pause();letterAudio.currentTime=0;letterAudio=null;}
     if(!settings.tts||!('speechSynthesis' in window))return;
     try{
       speechSynthesis.cancel();
       var u=new SpeechSynthesisUtterance(t);
       u.lang=SPEECH_LANG;
       speechSynthesis.speak(u);
+    }catch(e){}
+  }
+
+  function playLetterSound(letter){
+    if(!settings.tts)return;
+    var index=letter.toLowerCase().charCodeAt(0)-96;
+    if(index<1||index>26)return;
+    try{
+      if('speechSynthesis' in window)speechSynthesis.cancel();
+      if(letterAudio){letterAudio.pause();letterAudio.currentTime=0;}
+      letterAudio=new Audio('../assets/audio/'+index+'-2-letter-'+letter.toLowerCase()+'-words.mp3');
+      letterAudio.play().catch(function(){});
     }catch(e){}
   }
 
@@ -196,12 +210,12 @@ body.sHidden #sZone{display:block}
     var onCircle=!!(c&&c.parentNode===current);
     var cur=current.querySelector('.circle');
     if(current.classList.contains('full')){
-      if(onCircle)speak(c.textContent);
+      if(onCircle)playLetterSound(c.textContent);
       current.classList.remove('full');
       return;
     }
     if(onCircle&&!stage.classList.contains('nocircle')){
-      speak(c.textContent);            // circle -> the text value (letter)
+      playLetterSound(c.textContent);  // circle -> the matching alphabet audio
       current.classList.add('full');
     }
     else{
@@ -282,7 +296,10 @@ body.sHidden #sZone{display:block}
       setOpen(!panel.classList.contains('open'));
     }else if(b===bTts){
       settings.tts=!settings.tts;
-      if(!settings.tts&&'speechSynthesis' in window)speechSynthesis.cancel();
+      if(!settings.tts){
+        if('speechSynthesis' in window)speechSynthesis.cancel();
+        if(letterAudio){letterAudio.pause();letterAudio.currentTime=0;letterAudio=null;}
+      }
       refreshUI();
     }else if(b===bMode){
       settings.mode=settings.mode==='items'?'numbers':'items';
